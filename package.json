@@ -1,7 +1,7 @@
 {
   "name": "mes-comptes",
   "productName": "Mes comptes",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Application de comptes personnels : prélèvements récurrents, feuilles mensuelles, solde prévisionnel, comptes de placement.",
   "main": "main.js",
   "author": "Mes comptes",
@@ -9,7 +9,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable nsis"
+    "dist": "electron-builder --win portable nsis --publish never"
   },
   "build": {
     "appId": "app.mescomptes.desktop",
@@ -34,7 +34,15 @@
       "artifactName": "MesComptes-${version}-installation.exe",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "X3n-prog",
+      "repo": "mes-comptes"
     }
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   },
   "devDependencies": {
     "electron": "45.7.0",

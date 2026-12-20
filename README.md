@@ -18,8 +18,10 @@ Application de bureau pour tenir ses comptes personnels, mois par mois.
 
 Téléchargez l'un des deux fichiers depuis la page **Releases** du dépôt :
 
-- `MesComptes-1.1.1-portable.exe` : se lance directement, sans installation.
-- `MesComptes-1.1.1-installation.exe` : installe l'appli avec un raccourci.
+- `MesComptes-1.2.0-portable.exe` : se lance directement, sans installation.
+- `MesComptes-1.2.0-installation.exe` : installe l'appli avec un raccourci.
+
+Au démarrage, l'appli regarde si une version plus récente est disponible. La version installée peut la télécharger et l'installer après votre accord ; la version portable ouvre la page de téléchargement.
 
 Windows peut afficher « Windows a protégé votre ordinateur », car l'appli n'est pas signée. Cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
 
@@ -42,4 +44,6 @@ Pour fabriquer les `.exe` dans `dist/` :
 npm run dist
 ```
 
-Toute l'interface est dans un seul fichier : `app/index.html`. `main.js` ouvre simplement la fenêtre.
+Toute l'interface est dans un seul fichier : `app/index.html`. `main.js` ouvre la fenêtre et cherche les mises à jour.
+
+Pour publier une version, joignez à la Release (étiquette `vX.Y.Z`) les deux `.exe`, `latest.yml` et le fichier `.blockmap`, créés dans `dist/`. Sans `latest.yml`, l'appli ne détecte pas la mise à jour.
