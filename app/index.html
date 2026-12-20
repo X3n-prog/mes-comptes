@@ -256,8 +256,40 @@ console.assert(ech({n:3,from:'2026-11'},'2026-11')===1&&ech({n:3,from:'2026-11'}
 // Montant de la mensualité i: la 1ʳᵉ peut différer des suivantes (ex. 21,50 € puis 20 €)
 const echAmt=(b,i)=>i===1&&b.amt1>0?+b.amt1:+b.amt;
 console.assert(echAmt({amt:20,amt1:21.5},1)===21.5&&echAmt({amt:20,amt1:21.5},2)===20&&echAmt({amt:20},1)===20,'echAmt');
-const fromBase=k=>base.filter(b=>ech(b,k)!==-1).map(b=>{const i=ech(b,k);
-  return{id:uid(),kind:'prelev',mode:b.mode||'prelev',acct:b.acct||'',lib:i?`${b.lib} (${i}/${b.n})`:b.lib,cat:b.cat,amt:echAmt(b,i),day:+b.day}});
+// bid relie la ligne de la feuille à sa ligne de base
+const lineOf=(b,k)=>{const i=ech(b,k);
+  return{id:uid(),bid:b.id,kind:'prelev',mode:b.mode||'prelev',acct:b.acct||'',lib:i?`${b.lib} (${i}/${b.n})`:b.lib,cat:b.cat,amt:echAmt(b,i),day:+b.day}};
+const fromBase=k=>base.filter(b=>ech(b,k)!==-1).map(b=>lineOf(b,k));
+// Met une feuille déjà créée en accord avec un paiement en plusieurs fois; plan = ligne ajoutée après coup
+function applyPlan(s,b){
+  const i=ech(b,s.key),l=s.lines.find(x=>x.bid===b.id);
+  if(i<0||(!i&&l?.plan))s.lines=s.lines.filter(x=>x!==l);
+  else if(l)Object.assign(l,lineOf(b,s.key),{id:l.id});
+  else if(i)s.lines.push({...lineOf(b,s.key),plan:true});
+}
+{const s={key:'2026-12',lines:[]},b={id:'b',lib:'T',amt:20,amt1:21.5,n:4,from:'2026-12',day:1};
+ applyPlan(s,b);applyPlan(s,b);console.assert(s.lines.length===1&&s.lines[0].amt===21.5&&s.lines[0].lib==='T (1/4)','applyPlan');
+ applyPlan(s,{...b,n:0});console.assert(!s.lines.length,'applyPlan retrait')}
+// Feuilles créées avant la 1.1.1: retrouve la ligne de base par son libellé, pour ne pas la compter deux fois
+function linkLines(s){
+  let ch=false;
+  for(const b of base){
+    if(s.lines.some(l=>l.bid===b.id))continue;
+    const c=s.lines.filter(l=>l.kind==='prelev'&&!l.bid&&l.lib.replace(/ \(\d+\/\d+\)$/,'')===b.lib);
+    const l=c.find(l=>l.amt===+b.amt)||(base.filter(x=>x.lib===b.lib).length===1?c[0]:null);
+    if(l){l.bid=b.id;ch=true}
+  }
+  return ch;
+}
+// Feuilles du mois en cours et suivantes, l'une après l'autre; les mois passés ne bougent pas
+let syncQ=Promise.resolve();
+const syncSheets=fn=>syncQ=syncQ.then(async()=>{
+  for(const k of months.filter(m=>m>=curKey)){
+    const s=cur?.key===k&&!cur.missing?cur:await store.get('m-'+k);
+    if(s&&fn(s)!==false){await store.set('m-'+k,s);mov[k]=movOf(s)}
+  }
+}).catch(e=>console.error(e));
+const syncPlan=b=>syncSheets(s=>applyPlan(s,b));
 async function createMonth(k){
   const prev=months.filter(m=>m<k).sort().pop();
   const p=prev?await store.get('m-'+prev):null;
@@ -382,7 +414,7 @@ function renderBase(){
     <button type="button" class="addacc" id="aadd">+ Ajouter un compte de placement</button></div>
   <p class="note">Le solde de départ est le montant du compte au début de votre suivi. Chaque mois, l'appli y ajoute les versements et retire les retraits. Un compte ajouté ou supprimé l'est à partir de ${esc(mlabel(curKey))} : les feuilles des mois précédents ne changent pas.</p>
   <h3>Lignes récurrentes</h3>
-  <p class="note">Cette base sert de modèle aux nouvelles feuilles. La modifier ne change pas les feuilles déjà créées. Choisissez un compte de placement pour qu'une ligne l'alimente chaque mois. Pour un paiement en plusieurs fois, indiquez le nombre de mensualités, le montant de la 1ʳᵉ mensualité et celui des suivantes : la ligne apparaît sur les feuilles concernées puis disparaît une fois la dernière payée.</p>
+  <p class="note">Cette base sert de modèle aux nouvelles feuilles. La modifier ne change pas les feuilles déjà créées, sauf pour un paiement en plusieurs fois. Choisissez un compte de placement pour qu'une ligne l'alimente chaque mois. Pour un paiement en plusieurs fois, indiquez le nombre de mensualités, le montant de la 1ʳᵉ mensualité et celui des suivantes : la 1ʳᵉ s'ajoute à la feuille du mois en cours, même déjà créée, et la ligne disparaît des feuilles une fois la dernière payée.</p>
   <table class="stack base"><thead><tr><th>Libellé</th><th>Type</th><th>Vers placement</th><th>Catégorie</th><th>Montant €</th><th>Jour</th><th>En plusieurs fois</th><th></th></tr></thead><tbody>
   ${base.map(b=>`<tr data-id="${esc(b.id)}"><td><input data-f="lib" value="${esc(b.lib)}" aria-label="Libellé"></td>
     <td><select data-f="mode" aria-label="Type">${Object.entries(MODES).map(([v,t])=>`<option value="${v}"${(b.mode||'prelev')===v?' selected':''}>${t}</option>`).join('')}</select></td>
@@ -492,13 +524,13 @@ app.addEventListener('change',e=>{
     if(f==='n'||f==='from'){
       if(f==='n'){b.n=Math.min(240,Math.max(0,parseInt(el.value)||0));if(b.n)b.from=b.from&&ech(b,curKey)!==-1?b.from:curKey}
       else if(/^\d{4}-(0[1-9]|1[0-2])$/.test(el.value))b.from=el.value;
-      renderBase();return saveBase();
+      renderBase();syncPlan(b);return saveBase();
     }
-    if(f==='amt1'){b.amt1=r2(parseFloat(el.value)||0);el.closest('td').querySelector('span.tag').textContent=echTxt(b);saveBase();
+    if(f==='amt1'){b.amt1=r2(parseFloat(el.value)||0);el.closest('td').querySelector('span.tag').textContent=echTxt(b);saveBase();syncPlan(b);
       const tot=document.getElementById('btot');if(tot)tot.textContent='Total mensuel : '+eur(baseTot());return}
     b[f]=f==='amt'?(parseFloat(el.value)||0):f==='day'?(parseInt(el.value)||1):el.value;
     if(el.dataset.f==='acct'&&b.acct&&b.cat!=='Épargne'){b.cat='Épargne';tr.querySelector('[data-f=cat]').value='Épargne'}
-    saveBase();
+    saveBase();if(b.n>0)syncPlan(b);
     if(f==='amt'&&b.n>0)return renderBase();// le montant apparaît aussi dans « Mensualités suivantes »
     const tot=document.getElementById('btot');if(tot)tot.textContent='Total mensuel : '+eur(baseTot());
   }
@@ -611,7 +643,7 @@ function cleanBackup(o){
   const al=Array.isArray(o.accounts?.list)?o.accounts.list.filter(a=>/^p[a-z0-9]{1,12}$/.test(a?.id)).slice(0,50).map(a=>({id:a.id,...(MK.test(a.from)?{from:a.from}:{}),...(MK.test(a.del)?{del:a.del}:{})}))
     :[{id:'p1'},{id:'p2'},{id:'p3'}];
   const ids=al.map(a=>a.id),nm=o.accounts?.names||o.accounts||{};
-  const line=l=>({id:str(l?.id,20)||uid(),kind:['prelev','achat','revenu'].includes(l?.kind)?l.kind:'achat',mode:l?.mode==='virement'?'virement':'prelev',acct:ids.includes(l?.acct)?l.acct:'',lib:str(l?.lib),cat:str(l?.cat,40)||'Autre',amt:num(l?.amt),day:Math.min(31,Math.max(1,parseInt(l?.day)||1))});
+  const line=l=>({id:str(l?.id,20)||uid(),kind:['prelev','achat','revenu'].includes(l?.kind)?l.kind:'achat',mode:l?.mode==='virement'?'virement':'prelev',acct:ids.includes(l?.acct)?l.acct:'',...(l?.bid?{bid:str(l.bid,20)}:{}),...(l?.plan===true?{plan:true}:{}),lib:str(l?.lib),cat:str(l?.cat,40)||'Autre',amt:num(l?.amt),day:Math.min(31,Math.max(1,parseInt(l?.day)||1))});
   const seen=new Set();
   return{prefs:cleanPrefs(o.prefs),
     list:al,
@@ -644,7 +676,7 @@ async function importData(){
     months=[...keep];await saveIndex();
     prefs=d.prefs;applyPrefs();await savePrefs();
     pendingImp=null;bkMsg.textContent=`Import terminé : ${pl(d.sheets.length,"feuille")} restaurée${d.sheets.length>1?"s":""}.`;
-    await openMonth(cur?.key||curKey);
+    await openMonth(cur?.key||curKey);await syncSheets(linkLines);
   }catch{bkMsg.textContent='L\'import a échoué en cours de route. Réessayez avec le même fichier.'}
 }
 
@@ -676,6 +708,7 @@ async function boot(){
     }
   }catch{who.textContent='Lecture impossible pour le moment, réessayez plus tard'}
   await openMonth(curKey);
+  await syncSheets(linkLines);
 }
 boot();
 }

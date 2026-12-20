@@ -1,7 +1,7 @@
 {
   "name": "mes-comptes",
   "productName": "Mes comptes",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Application de comptes personnels : prélèvements récurrents, feuilles mensuelles, solde prévisionnel, comptes de placement.",
   "main": "main.js",
   "author": "Mes comptes",
