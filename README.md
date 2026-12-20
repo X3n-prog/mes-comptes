@@ -5,7 +5,7 @@ Application de bureau pour tenir ses comptes personnels, mois par mois.
 ## Fonctions
 
 - **Prélèvements et virements récurrents** : une base modifiable qui sert de modèle à chaque nouvelle feuille. La modifier ne change pas les feuilles déjà créées.
-- **Paiement en plusieurs fois** : indiquez le nombre de mensualités et la première échéance ; la ligne apparaît sur chaque feuille concernée avec son numéro (2/10…) puis disparaît une fois la dernière payée.
+- **Paiement en plusieurs fois** : indiquez le nombre de mensualités, le montant de la 1ʳᵉ et celui des suivantes ; la ligne apparaît sur chaque nouvelle feuille avec son numéro (2/4…) à partir du mois de saisie, puis disparaît une fois la dernière payée.
 - **Feuilles mensuelles** : une feuille par mois, enregistrée et consultable dans les archives.
 - **Achats, salaires et autres revenus** à ajouter dans chaque feuille.
 - **Solde prévisionnel de fin de mois**, **solde réel**, **écart** entre les deux, et report automatique en solde de départ du mois suivant.

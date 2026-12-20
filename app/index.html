@@ -253,8 +253,11 @@ const mdiff=(a,b)=>{const[y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').m
 // 0 = ligne permanente, i = numéro de la mensualité ce mois-ci, -1 = pas de mensualité ce mois-ci
 const ech=(b,k)=>{if(!(b.n>0))return 0;const i=mdiff(b.from||k,k);return i>=0&&i<b.n?i+1:-1};
 console.assert(ech({n:3,from:'2026-11'},'2026-11')===1&&ech({n:3,from:'2026-11'},'2027-01')===3&&ech({n:3,from:'2026-11'},'2027-02')===-1&&ech({n:3,from:'2026-11'},'2026-10')===-1&&ech({},'2026-10')===0,'ech');
+// Montant de la mensualité i: la 1ʳᵉ peut différer des suivantes (ex. 21,50 € puis 20 €)
+const echAmt=(b,i)=>i===1&&b.amt1>0?+b.amt1:+b.amt;
+console.assert(echAmt({amt:20,amt1:21.5},1)===21.5&&echAmt({amt:20,amt1:21.5},2)===20&&echAmt({amt:20},1)===20,'echAmt');
 const fromBase=k=>base.filter(b=>ech(b,k)!==-1).map(b=>{const i=ech(b,k);
-  return{id:uid(),kind:'prelev',mode:b.mode||'prelev',acct:b.acct||'',lib:i?`${b.lib} (${i}/${b.n})`:b.lib,cat:b.cat,amt:+b.amt,day:+b.day}});
+  return{id:uid(),kind:'prelev',mode:b.mode||'prelev',acct:b.acct||'',lib:i?`${b.lib} (${i}/${b.n})`:b.lib,cat:b.cat,amt:echAmt(b,i),day:+b.day}});
 async function createMonth(k){
   const prev=months.filter(m=>m<k).sort().pop();
   const p=prev?await store.get('m-'+prev):null;
@@ -366,10 +369,10 @@ function renderMonth(){
   </div>`;
 }
 
-const baseTot=()=>base.reduce((s,b)=>s+(ech(b,curKey)!==-1?+b.amt||0:0),0);
-function echTxt(b){const i=ech(b,curKey),f=b.from||curKey;
-  if(i>0)return `${i}/${b.n} en ${mlabel(curKey)} · dernière en ${mlabel([...Array(b.n-1)].reduce(nextKey,f))}`;
-  return mdiff(f,curKey)<0?'commence en '+mlabel(f):'terminé';}
+const baseTot=()=>base.reduce((s,b)=>{const i=ech(b,curKey);return s+(i!==-1?echAmt(b,i)||0:0)},0);
+function echTxt(b){const i=ech(b,curKey),f=b.from||curKey,tot=' · total '+eur(r2(echAmt(b,1)+(+b.amt||0)*(b.n-1)));
+  if(i>0)return `${i}/${b.n} en ${mlabel(curKey)} · dernière en ${mlabel([...Array(b.n-1)].reduce(nextKey,f))}`+tot;
+  return (mdiff(f,curKey)<0?'commence en '+mlabel(f):'terminé')+tot;}
 function renderBase(){
   app.innerHTML=`<div class="bar"><h2>Prélèvements et virements</h2></div>
   <h3>Comptes de placement</h3>
@@ -379,7 +382,7 @@ function renderBase(){
     <button type="button" class="addacc" id="aadd">+ Ajouter un compte de placement</button></div>
   <p class="note">Le solde de départ est le montant du compte au début de votre suivi. Chaque mois, l'appli y ajoute les versements et retire les retraits. Un compte ajouté ou supprimé l'est à partir de ${esc(mlabel(curKey))} : les feuilles des mois précédents ne changent pas.</p>
   <h3>Lignes récurrentes</h3>
-  <p class="note">Cette base sert de modèle aux nouvelles feuilles. La modifier ne change pas les feuilles déjà créées. Choisissez un compte de placement pour qu'une ligne l'alimente chaque mois. Pour un paiement en plusieurs fois, indiquez le nombre de mensualités et le montant d'une mensualité : la ligne apparaît sur les feuilles concernées puis disparaît une fois la dernière payée.</p>
+  <p class="note">Cette base sert de modèle aux nouvelles feuilles. La modifier ne change pas les feuilles déjà créées. Choisissez un compte de placement pour qu'une ligne l'alimente chaque mois. Pour un paiement en plusieurs fois, indiquez le nombre de mensualités, le montant de la 1ʳᵉ mensualité et celui des suivantes : la ligne apparaît sur les feuilles concernées puis disparaît une fois la dernière payée.</p>
   <table class="stack base"><thead><tr><th>Libellé</th><th>Type</th><th>Vers placement</th><th>Catégorie</th><th>Montant €</th><th>Jour</th><th>En plusieurs fois</th><th></th></tr></thead><tbody>
   ${base.map(b=>`<tr data-id="${esc(b.id)}"><td><input data-f="lib" value="${esc(b.lib)}" aria-label="Libellé"></td>
     <td><select data-f="mode" aria-label="Type">${Object.entries(MODES).map(([v,t])=>`<option value="${v}"${(b.mode||'prelev')===v?' selected':''}>${t}</option>`).join('')}</select></td>
@@ -387,8 +390,8 @@ function renderBase(){
     <td><select data-f="cat" aria-label="Catégorie">${opts(CATS,b.cat)}</select></td>
     <td><input data-f="amt" type="number" step="0.01" min="0" value="${esc(b.amt)}" aria-label="Montant"></td>
     <td><input data-f="day" type="number" min="1" max="31" value="${esc(b.day)}" aria-label="Jour"></td>
-    <td><input data-f="n" type="number" min="0" max="240" placeholder="Non" value="${b.n>0?esc(b.n):''}" aria-label="Nombre de mensualités" title="Nombre de mensualités (vide = tous les mois)">
-      ${b.n>0?`<label class="tag">1ʳᵉ échéance<input data-f="from" type="month" value="${esc(b.from||curKey)}"></label><span class="tag">${esc(echTxt(b))}</span>`:''}</td>
+    <td>${b.n>0?'<label class="tag">Nombre de mensualités':''}<input data-f="n" type="number" min="0" max="240" placeholder="Non" value="${b.n>0?esc(b.n):''}" aria-label="Nombre de mensualités" title="Nombre de mensualités (vide = tous les mois)">${b.n>0?'</label>':''}
+      ${b.n>0?`<label class="tag">1ʳᵉ mensualité €<input data-f="amt1" type="number" step="0.01" min="0" placeholder="${esc(b.amt)}" value="${b.amt1>0?esc(b.amt1):''}"></label><label class="tag">Mensualités suivantes €<input data-f="amt" type="number" step="0.01" min="0" value="${esc(b.amt)}"></label><span class="tag">${esc(echTxt(b))}</span>`:''}</td>
     <td class="n"><button class="x" data-bdel="${esc(b.id)}" aria-label="Supprimer ${esc(b.lib)}">×</button></td></tr>`).join('')}
   </tbody></table>
   <div class="bar" style="margin-top:16px"><button class="pri" id="badd">Ajouter une ligne</button>
@@ -487,13 +490,16 @@ app.addEventListener('change',e=>{
     const b=base.find(x=>x.id===tr.dataset.id);if(!b)return;
     const f=el.dataset.f;
     if(f==='n'||f==='from'){
-      if(f==='n'){b.n=Math.min(240,Math.max(0,parseInt(el.value)||0));if(b.n&&!b.from)b.from=curKey}
+      if(f==='n'){b.n=Math.min(240,Math.max(0,parseInt(el.value)||0));if(b.n)b.from=b.from&&ech(b,curKey)!==-1?b.from:curKey}
       else if(/^\d{4}-(0[1-9]|1[0-2])$/.test(el.value))b.from=el.value;
       renderBase();return saveBase();
     }
+    if(f==='amt1'){b.amt1=r2(parseFloat(el.value)||0);el.closest('td').querySelector('span.tag').textContent=echTxt(b);saveBase();
+      const tot=document.getElementById('btot');if(tot)tot.textContent='Total mensuel : '+eur(baseTot());return}
     b[f]=f==='amt'?(parseFloat(el.value)||0):f==='day'?(parseInt(el.value)||1):el.value;
     if(el.dataset.f==='acct'&&b.acct&&b.cat!=='Épargne'){b.cat='Épargne';tr.querySelector('[data-f=cat]').value='Épargne'}
     saveBase();
+    if(f==='amt'&&b.n>0)return renderBase();// le montant apparaît aussi dans « Mensualités suivantes »
     const tot=document.getElementById('btot');if(tot)tot.textContent='Total mensuel : '+eur(baseTot());
   }
 });
@@ -611,7 +617,7 @@ function cleanBackup(o){
     list:al,
     accounts:Object.fromEntries(ids.map(id=>[id,str(nm[id],40)||'Placement'])),
     starts:Object.fromEntries(ids.map(id=>[id,num(o.accounts?.starts?.[id])])),
-    base:o.base.slice(0,500).map(b=>{const{kind,...r}=line(b);const n=Math.min(240,Math.max(0,parseInt(b?.n)||0));return n?{...r,n,from:MK.test(b.from)?b.from:curKey}:r}),
+    base:o.base.slice(0,500).map(b=>{const{kind,...r}=line(b);const n=Math.min(240,Math.max(0,parseInt(b?.n)||0));return n?{...r,n,from:MK.test(b.from)?b.from:curKey,...(num(b.amt1)>0?{amt1:num(b.amt1)}:{})}:r}),
     sheets:o.sheets.filter(s=>s&&/^\d{4}-(0[1-9]|1[0-2])$/.test(s.key)&&Array.isArray(s.lines)&&!seen.has(s.key)&&seen.add(s.key))
       .map(s=>({key:s.key,start:num(s.start),real:s.real==null||s.real===''?null:num(s.real),created:+s.created||Date.now(),lines:s.lines.slice(0,2000).map(line)}))};
 }
