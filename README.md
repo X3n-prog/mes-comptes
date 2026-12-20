@@ -5,6 +5,7 @@ Application de bureau pour tenir ses comptes personnels, mois par mois.
 ## Fonctions
 
 - **Prélèvements et virements récurrents** : une base modifiable qui sert de modèle à chaque nouvelle feuille. La modifier ne change pas les feuilles déjà créées.
+- **Paiement en plusieurs fois** : indiquez le nombre de mensualités et la première échéance ; la ligne apparaît sur chaque feuille concernée avec son numéro (2/10…) puis disparaît une fois la dernière payée.
 - **Feuilles mensuelles** : une feuille par mois, enregistrée et consultable dans les archives.
 - **Achats, salaires et autres revenus** à ajouter dans chaque feuille.
 - **Solde prévisionnel de fin de mois**, **solde réel**, **écart** entre les deux, et report automatique en solde de départ du mois suivant.
@@ -17,8 +18,8 @@ Application de bureau pour tenir ses comptes personnels, mois par mois.
 
 Téléchargez l'un des deux fichiers depuis la page **Releases** du dépôt :
 
-- `MesComptes-1.0.0-portable.exe` : se lance directement, sans installation.
-- `MesComptes-1.0.0-installation.exe` : installe l'appli avec un raccourci.
+- `MesComptes-1.1.0-portable.exe` : se lance directement, sans installation.
+- `MesComptes-1.1.0-installation.exe` : installe l'appli avec un raccourci.
 
 Windows peut afficher « Windows a protégé votre ordinateur », car l'appli n'est pas signée. Cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
 
